@@ -13,18 +13,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract project if ZIP exists
+      - name: Extract project
         run: |
-          if [ -f "ConsoleLauncher.zip" ]; then
-            echo "Found ConsoleLauncher.zip, extracting..."
-            unzip -o ConsoleLauncher.zip
-            if [ -d "ConsoleLauncher" ]; then
-              shopt -s dotglob
-              mv ConsoleLauncher/* .
-              rmdir ConsoleLauncher || true
-            fi
-          fi
+          echo "=== Archivos actuales ==="
           ls -la
+          
+          if [ -f "ConsoleLauncher.zip" ]; then
+            echo "Extrayendo ConsoleLauncher.zip..."
+            unzip -o ConsoleLauncher.zip -d extracted
+            ls -la extracted/
+            
+            # Mover todo al root
+            if [ -d "extracted/ConsoleLauncher" ]; then
+              cp -r extracted/ConsoleLauncher/* .
+              cp -r extracted/ConsoleLauncher/.[!.]* . 2>/dev/null || true
+            else
+              cp -r extracted/* .
+            fi
+            
+            rm -rf extracted
+            echo "=== Después de extraer ==="
+            ls -la
+          else
+            echo "No se encontró ConsoleLauncher.zip"
+            exit 1
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -40,11 +53,9 @@ jobs:
 
       - name: Create Gradle Wrapper
         run: |
-          if [ ! -f "./gradlew" ]; then
-            curl -sL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
-            unzip -q /tmp/gradle.zip -d /tmp
-            /tmp/gradle-8.9/bin/gradle wrapper --gradle-version 8.9
-          fi
+          curl -sL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          /tmp/gradle-8.9/bin/gradle wrapper --gradle-version 8.9
           chmod +x ./gradlew
 
       - name: Build Debug APK
