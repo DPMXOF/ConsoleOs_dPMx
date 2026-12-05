@@ -18,29 +18,30 @@ jobs:
           echo "=== Archivos al inicio ==="
           ls -la
           
-          if [ -f "ConsoleLauncher.zip" ]; then
-            echo "Extrayendo ZIP..."
-            unzip -o ConsoleLauncher.zip -d temp_extract
-            echo "=== Contenido de temp_extract ==="
+          # Buscar cualquier ZIP que contenga ConsoleLauncher
+          ZIPFILE=$(ls ConsoleLauncher*.zip 2>/dev/null | head -n 1)
+          
+          if [ -n "$ZIPFILE" ]; then
+            echo "Encontrado: $ZIPFILE"
+            unzip -o "$ZIPFILE" -d temp_extract
+            echo "=== Contenido extraído ==="
             ls -la temp_extract/
             
             if [ -d "temp_extract/ConsoleLauncher" ]; then
-              echo "Moviendo desde temp_extract/ConsoleLauncher/"
               cp -a temp_extract/ConsoleLauncher/. .
             else
-              echo "Moviendo desde temp_extract/"
               cp -a temp_extract/. .
             fi
             
             rm -rf temp_extract
           else
-            echo "ERROR: No se encontró ConsoleLauncher.zip"
+            echo "ERROR: No se encontró ningún ConsoleLauncher*.zip"
+            ls -la
             exit 1
           fi
           
           echo "=== Archivos después de extraer ==="
           ls -la
-          echo "=== Verificando archivos importantes ==="
           ls -la gradlew settings.gradle.kts build.gradle.kts app/ || true
 
       - name: Set up JDK 17
@@ -67,9 +68,7 @@ jobs:
           echo "$HOME/android-sdk/platform-tools" >> $GITHUB_PATH
 
       - name: Make gradlew executable
-        run: |
-          chmod +x gradlew
-          ls -la gradlew
+        run: chmod +x gradlew
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
