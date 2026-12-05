@@ -15,15 +15,33 @@ jobs:
 
       - name: Extract project
         run: |
-          if [ -f "ConsoleLauncher.zip" ]; then
-            unzip -o ConsoleLauncher.zip
-            if [ -d "ConsoleLauncher" ]; then
-              find ConsoleLauncher -maxdepth 1 -mindepth 1 -exec mv {} . \;
-              rm -rf ConsoleLauncher
-            fi
-          fi
+          echo "=== Archivos al inicio ==="
           ls -la
-          test -f settings.gradle.kts && test -f gradlew && echo "Proyecto OK" || echo "Faltan archivos"
+          
+          if [ -f "ConsoleLauncher.zip" ]; then
+            echo "Extrayendo ZIP..."
+            unzip -o ConsoleLauncher.zip -d temp_extract
+            echo "=== Contenido de temp_extract ==="
+            ls -la temp_extract/
+            
+            if [ -d "temp_extract/ConsoleLauncher" ]; then
+              echo "Moviendo desde temp_extract/ConsoleLauncher/"
+              cp -a temp_extract/ConsoleLauncher/. .
+            else
+              echo "Moviendo desde temp_extract/"
+              cp -a temp_extract/. .
+            fi
+            
+            rm -rf temp_extract
+          else
+            echo "ERROR: No se encontró ConsoleLauncher.zip"
+            exit 1
+          fi
+          
+          echo "=== Archivos después de extraer ==="
+          ls -la
+          echo "=== Verificando archivos importantes ==="
+          ls -la gradlew settings.gradle.kts build.gradle.kts app/ || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -33,7 +51,6 @@ jobs:
 
       - name: Setup Android SDK manually
         run: |
-          # Instalar commandlinetools
           mkdir -p $HOME/android-sdk/cmdline-tools
           curl -sL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
           unzip -q /tmp/cmdtools.zip -d $HOME/android-sdk/cmdline-tools
@@ -42,22 +59,20 @@ jobs:
           export ANDROID_HOME=$HOME/android-sdk
           export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
           
-          # Aceptar licencias e instalar componentes necesarios
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           
-          # Guardar variables para los siguientes pasos
           echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
           echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> $GITHUB_PATH
           echo "$HOME/android-sdk/platform-tools" >> $GITHUB_PATH
 
       - name: Make gradlew executable
-        run: chmod +x gradlew
+        run: |
+          chmod +x gradlew
+          ls -la gradlew
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace --no-daemon
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
